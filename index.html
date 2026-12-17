@@ -294,14 +294,15 @@
             <div class="flex items-center justify-between mb-1">
               <label for="diary-input" class="text-sm font-medium">日記</label>
               <span class="text-sm text-base-content/70">
-                総文字数：<strong id="char-count">0</strong> 文字
+                総文字数：<strong id="char-count">0</strong> / 500 文字
               </span>
             </div>
             <textarea
               id="diary-input"
-              rows="4"
+              rows="6"
+              maxlength="500"
               class="textarea w-full"
-              placeholder="今日のできごとや気持ちを書いてみよう"
+              placeholder="今日のできごとや気持ちを書いてみよう（500文字まで）"
               required
             ></textarea>
           </div>
@@ -319,8 +320,9 @@
   </main>
 
   <script>
-    // LocalStorage（ブラウザ内の保存場所）で使う名前
+    // LocalStorage（ブラウザ内の保存場所）で使う名前と文字数上限
     const STORAGE_KEY = "忘れないでメモリー";
+    const MAX_DIARY_LENGTH = 500;
 
     // 天気ごとのマークと見た目設定
     const WEATHER_CONFIG = {
@@ -594,9 +596,11 @@
       const text = diaryInput.value.trim();
       if (!text) return;
 
+      const charCount = countCharacters(text);
+      if (charCount > MAX_DIARY_LENGTH) return;
+
       const date = dateInput.value || getTodayString();
       const weather = weatherInput.value;
-      const charCount = countCharacters(text);
 
       const newEntry = {
         date,
