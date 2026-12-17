@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>忘れないでメモリー</title>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    body {
+      transition: background 0.6s ease;
+    }
+
+    body.weather-sunny {
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 55%, #fef9c3 100%);
+    }
+
+    body.weather-cloudy {
+      background: linear-gradient(180deg, #cbd5e1 0%, #e2e8f0 55%, #f1f5f9 100%);
+    }
+
+    body.weather-rainy {
+      background: linear-gradient(180deg, #94a3b8 0%, #cbd5e1 55%, #dbeafe 100%);
+    }
+
+    body.weather-snowy {
+      background: linear-gradient(180deg, #93c5fd 0%, #dbeafe 50%, #f0f9ff 100%);
+    }
+
+    /* 画面全体の天気アニメーション用の背景 */
+    #weather-stage {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    /* 晴れ：太陽と光の粒 */
+    .sun-orb {
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 220px;
+      height: 220px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.95) 0%, rgba(253, 224, 71, 0.55) 45%, rgba(253, 224, 71, 0) 72%);
+      animation: sun-pulse 4s ease-in-out infinite;
+    }
+
+    .sun-rays {
+      position: absolute;
+      top: -110px;
+      right: -110px;
+      width: 360px;
+      height: 360px;
+      border-radius: 9999px;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(254, 240, 138, 0.28) 0deg 12deg,
+        transparent 12deg 30deg
+      );
+      mask-image: radial-gradient(circle, black 20%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle, black 20%, transparent 72%);
+      animation: slow-spin 28s linear infinite;
+    }
+
+    .sun-sparkle {
+      position: absolute;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 10px rgba(253, 224, 71, 0.9);
+      animation: sparkle-float ease-in-out infinite;
+    }
+
+    /* くもり：流れる雲 */
+    .cloud-puff {
+      position: absolute;
+      left: -240px;
+      background: rgba(255, 255, 255, 0.78);
+      border-radius: 9999px;
+      filter: blur(1px);
+      animation: cloud-drift linear infinite;
+    }
+
+    .cloud-puff::before,
+    .cloud-puff::after {
+      content: "";
+      position: absolute;
+      background: inherit;
+      border-radius: 9999px;
+    }
+
+    .cloud-puff::before {
+      width: 55%;
+      height: 110%;
+      top: -45%;
+      left: 16%;
+    }
+
+    .cloud-puff::after {
+      width: 42%;
+      height: 85%;
+      top: -30%;
+      right: 14%;
+    }
+
+    /* 雨：斜めに降る雨粒と波紋 */
+    .rain-drop {
+      position: absolute;
+      top: -12vh;
+      width: 2px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(59, 130, 246, 0.65) 100%);
+      animation: rain-fall linear infinite;
+    }
+
+    .rain-ripple {
+      position: absolute;
+      bottom: 4vh;
+      width: 44px;
+      height: 14px;
+      border: 2px solid rgba(59, 130, 246, 0.35);
+      border-radius: 9999px;
+      animation: ripple-spread ease-out infinite;
+    }
+
+    /* 雪（吹雪）：画面全体を斜めに舞う雪と風のすじ */
+    .snow-flake {
+      position: absolute;
+      top: -10vh;
+      color: #ffffff;
+      text-shadow: 0 0 8px rgba(147, 197, 253, 0.95);
+      line-height: 1;
+      user-select: none;
+      animation: blizzard-fall linear infinite;
+    }
+
+    .snow-dot {
+      position: absolute;
+      top: -10vh;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.9);
+      animation: blizzard-fall linear infinite;
+    }
+
+    .blizzard-gust {
+      position: absolute;
+      left: -40vw;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+      transform: rotate(12deg);
+      animation: gust-sweep linear infinite;
+    }
+
+    /* 天気マークのミニアニメーション */
+    .weather-icon {
+      display: inline-block;
+      margin-right: 0.25rem;
+    }
+
+    .weather-icon-sunny {
+      animation: slow-spin 10s linear infinite;
+    }
+
+    .weather-icon-cloudy {
+      animation: icon-sway 3s ease-in-out infinite;
+    }
+
+    .weather-icon-rainy {
+      animation: icon-bounce 1.8s ease-in-out infinite;
+    }
+
+    .weather-icon-snowy {
+      animation: icon-flutter 4s ease-in-out infinite;
+    }
+
+    @keyframes sun-pulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+
+    @keyframes slow-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes sparkle-float {
+      0%, 100% { transform: translateY(0) scale(0.7); opacity: 0.25; }
+      50% { transform: translateY(-16px) scale(1.2); opacity: 0.95; }
+    }
+
+    @keyframes cloud-drift {
+      from { transform: translateX(0); }
+      to { transform: translateX(calc(100vw + 340px)); }
+    }
+
+    @keyframes rain-fall {
+      from { transform: translate3d(0, 0, 0) rotate(12deg); }
+      to { transform: translate3d(-16vw, 120vh, 0) rotate(12deg); }
+    }
+
+    @keyframes ripple-spread {
+      0% { transform: scale(0.2); opacity: 0.7; }
+      100% { transform: scale(1.8); opacity: 0; }
+    }
+
+    @keyframes blizzard-fall {
+      0% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+      }
+      50% {
+        transform: translate3d(28vw, 56vh, 0) rotate(180deg);
+      }
+      100% {
+        transform: translate3d(58vw, 118vh, 0) rotate(360deg);
+      }
+    }
+
+    @keyframes gust-sweep {
+      0% { transform: translate3d(0, 0, 0) rotate(12deg); opacity: 0; }
+      20% { opacity: 0.75; }
+      80% { opacity: 0.75; }
+      100% { transform: translate3d(170vw, 32vh, 0) rotate(12deg); opacity: 0; }
+    }
+
+    @keyframes icon-sway {
+      0%, 100% { transform: translateX(0); }
+      50% { transform: translateX(3px); }
+    }
+
+    @keyframes icon-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(2px); }
+    }
+
+    @keyframes icon-flutter {
+      0%, 100% { transform: rotate(0deg) translateY(0); }
+      50% { transform: rotate(180deg) translateY(2px); }
+    }
+
+    /* 動きを控えめにする端末設定への配慮 */
+    @media (prefers-reduced-motion: reduce) {
+      #weather-stage *,
+      .weather-icon {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen text-base-content weather-sunny">
+  <!-- 画面全体の天気アニメーション -->
+  <div id="weather-stage" aria-hidden="true"></div>
+
+  <main class="relative z-10 mx-auto max-w-xl px-4 py-8">
+    <!-- アプリのタイトル -->
+    <header class="mb-6 text-center">
+      <h1 class="text-2xl font-bold">忘れないでメモリー</h1>
+    </header>
+
+    <!-- 1件を追加するフォーム -->
+    <section class="card bg-base-100/90 backdrop-blur-xs shadow-sm mb-8">
+      <div class="card-body">
+        <h2 class="card-title text-lg mb-2">新しい記録を書く</h2>
+
+        <form id="diary-form" class="space-y-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <!-- 記入年・月・日にち -->
+            <div>
+              <label for="date-input" class="block text-sm font-medium mb-1">記入日（年・月・日）</label>
+              <input
+                type="date"
+                id="date-input"
+                class="input w-full"
+                required
+              />
+            </div>
+
+            <!-- 天気 -->
+            <div>
+              <label for="weather-input" class="block text-sm font-medium mb-1">天気</label>
+              <select id="weather-input" class="select w-full">
+                <option value="晴れ">☀️ 晴れ</option>
+                <option value="くもり">☁️ くもり</option>
+                <option value="雨">🌧️ 雨</option>
+                <option value="雪">❄️ 雪</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 日記と総文字数 -->
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="diary-input" class="text-sm font-medium">日記</label>
+              <span class="text-sm text-base-content/70">
+                総文字数：<strong id="char-count">0</strong> 文字
+              </span>
+            </div>
+            <textarea
+              id="diary-input"
+              rows="4"
+              class="textarea w-full"
+              placeholder="今日のできごとや気持ちを書いてみよう"
+              required
+            ></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-full">追加する</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 記録の一覧（新しいものが上） -->
+    <section>
+      <h2 class="text-lg font-bold mb-3">これまでの記録</h2>
+      <div id="diary-list" class="space-y-4"></div>
+    </section>
+  </main>
+
+  <script>
+    // LocalStorage（ブラウザ内の保存場所）で使う名前
+    const STORAGE_KEY = "忘れないでメモリー";
+
+    // 天気ごとのマークと見た目設定
+    const WEATHER_CONFIG = {
+      晴れ: {
+        icon: "☀️",
+        bodyClass: "weather-sunny",
+        iconClass: "weather-icon-sunny",
+        badgeClass: "badge-warning",
+      },
+      くもり: {
+        icon: "☁️",
+        bodyClass: "weather-cloudy",
+        iconClass: "weather-icon-cloudy",
+        badgeClass: "badge-neutral",
+      },
+      雨: {
+        icon: "🌧️",
+        bodyClass: "weather-rainy",
+        iconClass: "weather-icon-rainy",
+        badgeClass: "badge-info",
+      },
+      雪: {
+        icon: "❄️",
+        bodyClass: "weather-snowy",
+        iconClass: "weather-icon-snowy",
+        badgeClass: "badge-accent",
+      },
+    };
+
+    const form = document.getElementById("diary-form");
+    const dateInput = document.getElementById("date-input");
+    const weatherInput = document.getElementById("weather-input");
+    const diaryInput = document.getElementById("diary-input");
+    const charCountEl = document.getElementById("char-count");
+    const diaryListEl = document.getElementById("diary-list");
+    const weatherStageEl = document.getElementById("weather-stage");
+
+    // 範囲内のランダムな数を作る
+    function randomBetween(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    // 選んだ天気に合わせて画面全体のアニメーションを切り替える
+    function updateWeatherScene(weather) {
+      const config = WEATHER_CONFIG[weather] || WEATHER_CONFIG["晴れ"];
+      document.body.classList.remove("weather-sunny", "weather-cloudy", "weather-rainy", "weather-snowy");
+      document.body.classList.add(config.bodyClass);
+
+      weatherStageEl.innerHTML = "";
+      const fragment = document.createDocumentFragment();
+
+      if (weather === "晴れ") {
+        const rays = document.createElement("div");
+        rays.className = "sun-rays";
+        const orb = document.createElement("div");
+        orb.className = "sun-orb";
+        fragment.appendChild(rays);
+        fragment.appendChild(orb);
+
+        for (let i = 0; i < 18; i++) {
+          const sparkle = document.createElement("div");
+          sparkle.className = "sun-sparkle";
+          const size = randomBetween(4, 10);
+          sparkle.style.width = `${size}px`;
+          sparkle.style.height = `${size}px`;
+          sparkle.style.left = `${randomBetween(5, 95)}%`;
+          sparkle.style.top = `${randomBetween(8, 90)}%`;
+          sparkle.style.animationDuration = `${randomBetween(2.5, 5.5)}s`;
+          sparkle.style.animationDelay = `${-randomBetween(0, 5)}s`;
+          fragment.appendChild(sparkle);
+        }
+      } else if (weather === "くもり") {
+        for (let i = 0; i < 8; i++) {
+          const cloud = document.createElement("div");
+          cloud.className = "cloud-puff";
+          const width = randomBetween(120, 220);
+          const height = width * 0.36;
+          const duration = randomBetween(24, 44);
+          cloud.style.width = `${width}px`;
+          cloud.style.height = `${height}px`;
+          cloud.style.top = `${randomBetween(4, 78)}%`;
+          cloud.style.opacity = `${randomBetween(0.45, 0.85)}`;
+          cloud.style.animationDuration = `${duration}s`;
+          cloud.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(cloud);
+        }
+      } else if (weather === "雨") {
+        for (let i = 0; i < 65; i++) {
+          const drop = document.createElement("div");
+          drop.className = "rain-drop";
+          const duration = randomBetween(0.65, 1.25);
+          drop.style.left = `${randomBetween(0, 120)}%`;
+          drop.style.height = `${randomBetween(18, 34)}px`;
+          drop.style.opacity = `${randomBetween(0.35, 0.85)}`;
+          drop.style.animationDuration = `${duration}s`;
+          drop.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(drop);
+        }
+
+        for (let i = 0; i < 10; i++) {
+          const ripple = document.createElement("div");
+          ripple.className = "rain-ripple";
+          const duration = randomBetween(1.4, 2.6);
+          ripple.style.left = `${randomBetween(5, 92)}%`;
+          ripple.style.bottom = `${randomBetween(2, 16)}vh`;
+          ripple.style.animationDuration = `${duration}s`;
+          ripple.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(ripple);
+        }
+      } else if (weather === "雪") {
+        const flakeSymbols = ["❄", "❅", "❆"];
+        for (let i = 0; i < 32; i++) {
+          const flake = document.createElement("span");
+          flake.className = "snow-flake";
+          flake.textContent = flakeSymbols[i % flakeSymbols.length];
+          const duration = randomBetween(2.2, 4.4);
+          flake.style.left = `${randomBetween(-45, 100)}%`;
+          flake.style.fontSize = `${randomBetween(14, 26)}px`;
+          flake.style.opacity = `${randomBetween(0.6, 1)}`;
+          flake.style.animationDuration = `${duration}s`;
+          flake.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(flake);
+        }
+
+        for (let i = 0; i < 55; i++) {
+          const dot = document.createElement("div");
+          dot.className = "snow-dot";
+          const size = randomBetween(3, 8);
+          const duration = randomBetween(1.6, 3.4);
+          dot.style.width = `${size}px`;
+          dot.style.height = `${size}px`;
+          dot.style.left = `${randomBetween(-45, 100)}%`;
+          dot.style.opacity = `${randomBetween(0.5, 0.95)}`;
+          dot.style.animationDuration = `${duration}s`;
+          dot.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(dot);
+        }
+
+        for (let i = 0; i < 6; i++) {
+          const gust = document.createElement("div");
+          gust.className = "blizzard-gust";
+          const duration = randomBetween(1.6, 2.8);
+          gust.style.top = `${randomBetween(8, 86)}%`;
+          gust.style.width = `${randomBetween(18, 34)}vw`;
+          gust.style.animationDuration = `${duration}s`;
+          gust.style.animationDelay = `${-randomBetween(0, duration)}s`;
+          fragment.appendChild(gust);
+        }
+      }
+
+      weatherStageEl.appendChild(fragment);
+    }
+
+    // 今日の日付を "YYYY-MM-DD" の形で作る
+    function getTodayString() {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, "0");
+      const day = String(today.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    // "YYYY-MM-DD" を "YYYY年M月D日" に見やすく整える
+    function formatDate(dateString) {
+      if (!dateString) return "";
+      const parts = dateString.split("-");
+      if (parts.length !== 3) return dateString;
+      const year = Number(parts[0]);
+      const month = Number(parts[1]);
+      const day = Number(parts[2]);
+      return `${year}年${month}月${day}日`;
+    }
+
+    // 文字数を数える（絵文字なども1文字として数える）
+    function countCharacters(text) {
+      return Array.from(text).length;
+    }
+
+    // 保存したデータを読み込む
+    function loadEntries() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return [];
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    // データを保存する
+    function saveEntries(entries) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    }
+
+    // 一覧を画面に表示する
+    function renderEntries(entries) {
+      diaryListEl.innerHTML = "";
+
+      if (entries.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.className = "text-center text-base-content/60 py-8";
+        emptyMessage.textContent = "まだ記録がありません";
+        diaryListEl.appendChild(emptyMessage);
+        return;
+      }
+
+      entries.forEach((entry) => {
+        const card = document.createElement("article");
+        card.className = "card bg-base-100/90 backdrop-blur-xs shadow-sm";
+
+        const body = document.createElement("div");
+        body.className = "card-body gap-2";
+
+        // 日付・天気・総文字数の行
+        const meta = document.createElement("div");
+        meta.className = "flex flex-wrap items-center gap-2 text-sm";
+
+        const dateEl = document.createElement("span");
+        dateEl.className = "font-semibold";
+        dateEl.textContent = formatDate(entry.date);
+
+        const weatherConfig = WEATHER_CONFIG[entry.weather];
+        const weatherEl = document.createElement("span");
+        weatherEl.className = weatherConfig
+          ? `badge badge-soft ${weatherConfig.badgeClass}`
+          : "badge badge-outline";
+
+        if (weatherConfig) {
+          const iconEl = document.createElement("span");
+          iconEl.className = `weather-icon ${weatherConfig.iconClass}`;
+          iconEl.textContent = weatherConfig.icon;
+          weatherEl.appendChild(iconEl);
+        }
+        weatherEl.appendChild(document.createTextNode(entry.weather));
+
+        const countEl = document.createElement("span");
+        countEl.className = "text-base-content/70 ml-auto";
+        countEl.textContent = `総文字数：${entry.charCount} 文字`;
+
+        meta.appendChild(dateEl);
+        meta.appendChild(weatherEl);
+        meta.appendChild(countEl);
+
+        // 日記の本文
+        const textEl = document.createElement("p");
+        textEl.className = "whitespace-pre-wrap break-words leading-relaxed";
+        textEl.textContent = entry.text;
+
+        body.appendChild(meta);
+        body.appendChild(textEl);
+        card.appendChild(body);
+        diaryListEl.appendChild(card);
+      });
+    }
+
+    // 天気を変えたときに背景アニメーションを切り替える
+    weatherInput.addEventListener("change", () => {
+      updateWeatherScene(weatherInput.value);
+    });
+
+    // 日記を入力するたびに文字数を更新する
+    diaryInput.addEventListener("input", () => {
+      charCountEl.textContent = countCharacters(diaryInput.value);
+    });
+
+    // 「追加する」ボタンが押されたときの処理
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      const text = diaryInput.value.trim();
+      if (!text) return;
+
+      const date = dateInput.value || getTodayString();
+      const weather = weatherInput.value;
+      const charCount = countCharacters(text);
+
+      const newEntry = {
+        date,
+        weather,
+        text,
+        charCount,
+      };
+
+      // 新しい記録を先頭に追加する（新しいものが上になる）
+      entries.unshift(newEntry);
+      saveEntries(entries);
+      renderEntries(entries);
+
+      // 日記欄と文字数をリセットする
+      diaryInput.value = "";
+      charCountEl.textContent = "0";
+      dateInput.value = getTodayString();
+    });
+
+    // 最初に開いたときの準備
+    dateInput.value = getTodayString();
+    updateWeatherScene(weatherInput.value);
+    const entries = loadEntries();
+    renderEntries(entries);
+  </script>
+</body>
+</html>
